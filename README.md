@@ -18,6 +18,9 @@ Or apply and launch in one step:
 ./vss-qwen35-vl-overlay/scripts/deploy_qwen35_vss.sh ./video-search-and-summarization RTXPRO6000BW
 ```
 
+For a concrete sizing and deployment example, see
+[`examples/deployment-details.md`](examples/deployment-details.md).
+
 ## What This Adds
 
 - Local/shared GPU compose profile for `Qwen/Qwen3.5-4B` using `nvcr.io/nvidia/vllm:26.04-py3`.
