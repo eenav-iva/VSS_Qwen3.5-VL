@@ -21,6 +21,9 @@ Or apply and launch in one step:
 For a concrete sizing and deployment example, see
 [`examples/deployment-details.md`](examples/deployment-details.md).
 
+For the exact validated VSS commit and runtime pins, see
+[`VERSION_LOCK.md`](VERSION_LOCK.md).
+
 ## What This Adds
 
 - Local/shared GPU compose profile for `Qwen/Qwen3.5-4B` using `nvcr.io/nvidia/vllm:26.04-py3`.
@@ -40,6 +43,9 @@ For a concrete sizing and deployment example, see
 - `agent/src/vss_agents/tools/video_understanding.py` - Qwen thinking-output parser fix.
 - `scripts/apply_to_vss.sh` - copy overlay files into a full VSS checkout.
 - `scripts/deploy_qwen35_vss.sh` - apply overlay and start VSS with Qwen.
+- `scripts/brev_launchable_qwen35_vss.sh` - Brev-friendly wrapper for the
+  official VSS 3.1 launchable checkout and `dev-profile.sh` path, with this
+  Qwen overlay applied before launch.
 - `patches/qwen35-vl-vss.patch` - complete patch against upstream VSS commit `a7f614e`.
 - `validation/` - VSS five-video validation results.
 
@@ -52,6 +58,32 @@ VLM_MODEL_TYPE=vllm
 VLM_PORT=30082
 QWEN35_VLLM_IMAGE=nvcr.io/nvidia/vllm:26.04-py3
 ```
+
+## Brev Launchable Script
+
+On a fresh Brev GPU host:
+
+```bash
+git clone https://github.com/eenav-iva/VSS_Qwen3.5-VL.git
+cd VSS_Qwen3.5-VL
+export NGC_CLI_API_KEY=<your-ngc-key>
+bash scripts/brev_launchable_qwen35_vss.sh
+```
+
+The script leverages the existing VSS 3.1 Brev launchable flow. It uses the
+official VSS 3.1 launchable checkout and notebook location
+`video-search-and-summarization/scripts/deploy_vss_launchable.ipynb`, applies
+this overlay, then runs the same `dev-profile.sh` Docker Compose deployment path
+with `Qwen/Qwen3.5-4B` selected as the local VLM.
+
+By default it pins VSS to commit
+`a7f614e3aef578cbda0fc00a78315d51b5fb220e`, the current `3.1.0` branch commit
+used for validation, launches the `RTXPRO6000BW` base profile, and writes launch
+metadata to
+`$HOME/vss-qwen35-launchable/launch.env`.
+
+For reruns after a reboot, the wrapper reuses an already-overlaid VSS checkout
+only when it is still on the pinned VSS commit.
 
 ## Validation
 
