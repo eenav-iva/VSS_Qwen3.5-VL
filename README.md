@@ -1,39 +1,46 @@
-# VSS with Qwen 3.5 VL
+# VSS Qwen 3.5 VL Overlay
 
-This repository is a compact overlay for adding `Qwen/Qwen3.5-4B` as the VLM behind NVIDIA Video Search and Summarization (VSS).
+Separate Git repo for adding `Qwen/Qwen3.5-4B` VL support to NVIDIA Video Search and Summarization (VSS).
 
-It contains only the files changed or added for the Qwen 3.5 VL deployment, plus the validation artifacts from the Brev run. It is not a full fork of the upstream VSS repository.
-
-## What Was Done
-
-- Added a local/shared GPU compose profile for `Qwen/Qwen3.5-4B` using `nvcr.io/nvidia/vllm:26.04-py3`.
-- Added Qwen 3.5 VL model slug mapping to `scripts/dev-profile.sh`.
-- Allowed VLM backend type `vllm` for Qwen and automatically selected it for Qwen VLMs.
-- Wired VSS base-profile `video_understanding` to use `vst_video_clip_internal`, so Qwen receives internal VST URLs.
-- Enabled `filter_thinking` for VSS video understanding.
-- Patched Qwen thinking-output parsing for outputs that include `</think>` without an opening `<think>`.
-- Added local ignore rules for VST/VSS runtime artifacts and generated env files.
-- Validated VSS -> internal VST -> Qwen 3.5 VL with five videos.
-
-## Files
-
-- `deployments/nim/qwen3-5-4b/` - Qwen 3.5 VL vLLM compose profile and runbook.
-- `deployments/nim/compose.yml` - includes the Qwen profile.
-- `scripts/dev-profile.sh` - Qwen slug and `vllm` VLM backend mapping.
-- `deployments/developer-workflow/dev-profile-base/vss-agent/configs/config.yml` - internal VST video URL wiring and Qwen output filtering.
-- `agent/src/vss_agents/tools/video_understanding.py` - Qwen thinking-output parser fix.
-- `patches/qwen35-vl-vss.patch` - full patch against upstream VSS commit `a7f614e`.
-- `validation/` - VSS five-video run summaries.
-
-## Launch Example
-
-From a full VSS checkout with this overlay applied:
+This repo is intentionally an overlay, not a full VSS fork. Use it together with a normal VSS checkout:
 
 ```bash
+git clone https://github.com/NVIDIA-AI-Blueprints/video-search-and-summarization.git
+git clone <this-repo-url> vss-qwen35-vl-overlay
+./vss-qwen35-vl-overlay/scripts/apply_to_vss.sh ./video-search-and-summarization
+cd video-search-and-summarization
 ./scripts/dev-profile.sh --profile base --hardware-profile RTXPRO6000BW --vlm Qwen/Qwen3.5-4B up
 ```
 
-Expected generated values:
+Or apply and launch in one step:
+
+```bash
+./vss-qwen35-vl-overlay/scripts/deploy_qwen35_vss.sh ./video-search-and-summarization RTXPRO6000BW
+```
+
+## What This Adds
+
+- Local/shared GPU compose profile for `Qwen/Qwen3.5-4B` using `nvcr.io/nvidia/vllm:26.04-py3`.
+- `Qwen/Qwen3.5-4B` slug mapping in `scripts/dev-profile.sh`.
+- `VLM_MODEL_TYPE=vllm` selection for Qwen VLMs.
+- VSS base-profile `video_understanding` wired to `vst_video_clip_internal`, so local Qwen receives internal VST URLs instead of browser/Cloudflare/Slack URLs.
+- `filter_thinking: true` for VSS video understanding.
+- Qwen output parser fix for responses that include `</think>` without an opening `<think>`.
+- Runtime ignore rules for generated env files, VST data, notebook checkpoints, and backup files.
+
+## Files Included
+
+- `deployments/nim/qwen3-5-4b/` - Qwen 3.5 VL vLLM compose profile and profile README.
+- `deployments/nim/compose.yml` - includes the Qwen profile.
+- `scripts/dev-profile.sh` - Qwen slug and `vllm` VLM backend mapping.
+- `deployments/developer-workflow/dev-profile-base/vss-agent/configs/config.yml` - internal VST URL wiring and Qwen output filtering.
+- `agent/src/vss_agents/tools/video_understanding.py` - Qwen thinking-output parser fix.
+- `scripts/apply_to_vss.sh` - copy overlay files into a full VSS checkout.
+- `scripts/deploy_qwen35_vss.sh` - apply overlay and start VSS with Qwen.
+- `patches/qwen35-vl-vss.patch` - complete patch against upstream VSS commit `a7f614e`.
+- `validation/` - VSS five-video validation results.
+
+## Expected VSS Settings
 
 ```bash
 VLM_NAME=Qwen/Qwen3.5-4B
@@ -43,12 +50,12 @@ VLM_PORT=30082
 QWEN35_VLLM_IMAGE=nvcr.io/nvidia/vllm:26.04-py3
 ```
 
-## Validation Summary
+## Validation
 
-Validated on Brev host `brev-ozqrazdlt`:
+Validated on a Brev GPU host:
 
 - `qwen3-5-4b` healthy on port `30082`.
 - `vss-agent` healthy and using `vllm_vlm`.
-- VSS generated internal VST URLs such as `http://<host-ip>:30888/vst/storage/temp_files/...mp4`.
+- VSS generated internal VST URLs like `http://<host-ip>:30888/vst/storage/temp_files/...mp4`.
 - Qwen served VSS requests through `/v1/chat/completions` with HTTP 200.
-- Five videos were processed through VSS `video_understanding`; see `validation/vss-five-video-summary.md`.
+- Five real videos were processed through VSS `video_understanding`; see `validation/vss-five-video-summary.md`.
