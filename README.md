@@ -62,3 +62,17 @@ Validated on a Brev GPU host:
 - VSS generated internal VST URLs like `http://<host-ip>:30888/vst/storage/temp_files/...mp4`.
 - Qwen served VSS requests through `/v1/chat/completions` with HTTP 200.
 - Five real videos were processed through VSS `video_understanding`; see `validation/vss-five-video-summary.md`.
+
+## License
+
+This overlay repository is licensed under the Apache License, Version 2.0. See
+[`LICENSE`](LICENSE).
+
+Some files are copied from or derived from
+[`NVIDIA-AI-Blueprints/video-search-and-summarization`](https://github.com/NVIDIA-AI-Blueprints/video-search-and-summarization),
+whose relevant source code is Apache-2.0 licensed. See [`NOTICE`](NOTICE) and
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+This repository does not redistribute NVIDIA NIM containers, NVIDIA vLLM
+containers, Qwen model weights, upstream VSS data assets, or validation videos.
+Those artifacts are governed by their own applicable licenses and terms.

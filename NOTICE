@@ -1,0 +1,15 @@
+VSS Qwen 3.5 VL Overlay
+Copyright 2026 Eyal Enav
+
+This repository contains an overlay and patch set for NVIDIA-AI-Blueprints/
+video-search-and-summarization.
+
+Portions of this repository are copied from or derived from NVIDIA AI Blueprint
+for Video Search and Summarization, copyright NVIDIA Corporation, licensed
+under the Apache License, Version 2.0. Those files were modified to add
+Qwen/Qwen3.5-4B VLM deployment support through vLLM and VSS internal VST clip
+routing.
+
+No NVIDIA trademarks, logos, model weights, NIM container images, Qwen model
+weights, upstream VSS data assets, or validation video files are redistributed
+by this repository.
