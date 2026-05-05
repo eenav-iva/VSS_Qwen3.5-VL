@@ -1,0 +1,62 @@
+[
+  {
+    "index": 1,
+    "sensor_id": "vss5-atv-fm-camera-2",
+    "source_path": "/home/ubuntu/vss-qwen35-inputs/vss-five/ATV VIDEO (FM)_camera_2.mp4",
+    "bytes": 3736405,
+    "http_status": 200,
+    "elapsed_seconds": 37.9,
+    "summary": "The video shows a gas station canopy with fuel pumps and signs \"TELLA\" and \"HELIKON.\" A dark utility vehicle enters from the right, stops near the pumps, and drives away to the left. A car passes by on the road in the background. No people are visible, and no unusual activity is observed.",
+    "parse_error": null,
+    "response_file": "/home/ubuntu/vss-qwen35-results/vss-five/run-20260505T183106Z/01-vss5-atv-fm-camera-2-vss-response.json",
+    "summary_file": "/home/ubuntu/vss-qwen35-results/vss-five/run-20260505T183106Z/01-vss5-atv-fm-camera-2-vss-summary.txt"
+  },
+  {
+    "index": 2,
+    "sensor_id": "vss5-forklift-fm-camera-3",
+    "source_path": "/home/ubuntu/vss-qwen35-inputs/vss-five/FORKLIFT VIDEO (FM)_camera_3.mp4",
+    "bytes": 11160832,
+    "http_status": 200,
+    "elapsed_seconds": 18.4,
+    "summary": "The concise VSS video-understanding summary is:  \nA static security camera captures a gas station pump island. A woman in a teal t-shirt and sunglasses counts cash in a black car before driving away. A man in a purple shirt operates a yellow forklift later. The scene is unusual due to the woman handling a large sum of cash at the pump.",
+    "parse_error": null,
+    "response_file": "/home/ubuntu/vss-qwen35-results/vss-five/run-20260505T183106Z/02-vss5-forklift-fm-camera-3-vss-response.json",
+    "summary_file": "/home/ubuntu/vss-qwen35-results/vss-five/run-20260505T183106Z/02-vss5-forklift-fm-camera-3-vss-summary.txt"
+  },
+  {
+    "index": 3,
+    "sensor_id": "vss5-box-truck-fm-camera-1",
+    "source_path": "/home/ubuntu/vss-qwen35-inputs/vss-five/BOX TRUCK VIDEO (FM)_camera_1.mp4",
+    "bytes": 11536427,
+    "http_status": 200,
+    "elapsed_seconds": 26.4,
+    "summary": "The concise VSS video-understanding summary is:  \nThe video starts with a close-up of a man in a red shirt and glasses in a dark SUV at a gas station, transitioning to a white box truck arriving at 01:05 with a man in a purple shirt approaching.",
+    "parse_error": null,
+    "response_file": "/home/ubuntu/vss-qwen35-results/vss-five/run-20260505T183106Z/03-vss5-box-truck-fm-camera-1-vss-response.json",
+    "summary_file": "/home/ubuntu/vss-qwen35-results/vss-five/run-20260505T183106Z/03-vss5-box-truck-fm-camera-1-vss-summary.txt"
+  },
+  {
+    "index": 4,
+    "sensor_id": "vss5-wynn-itm-809-camera-1",
+    "source_path": "/home/ubuntu/vss-qwen35-inputs/vss-five/Wynn ITM 809 view stolen (Lull)_camera_1.mp4",
+    "bytes": 13589484,
+    "http_status": 200,
+    "elapsed_seconds": 11.3,
+    "summary": "The VSS video-understanding summary is:  \nThe video shows a static, malfunctioning security camera feed with a blurry greenish background in the top portion and a black bottom section with static lines. No activity, people, vehicles, or equipment are visible throughout.",
+    "parse_error": null,
+    "response_file": "/home/ubuntu/vss-qwen35-results/vss-five/run-20260505T183106Z/04-vss5-wynn-itm-809-camera-1-vss-response.json",
+    "summary_file": "/home/ubuntu/vss-qwen35-results/vss-five/run-20260505T183106Z/04-vss5-wynn-itm-809-camera-1-vss-summary.txt"
+  },
+  {
+    "index": 5,
+    "sensor_id": "vss5-athens-roof-damage-camera-2",
+    "source_path": "/home/ubuntu/vss-qwen35-inputs/vss-five/Athens ITM roof damage (tractor on trailer)_camera_2.mp4",
+    "bytes": 14100415,
+    "http_status": 200,
+    "elapsed_seconds": 20.5,
+    "summary": "The concise VSS video-understanding summary is:  \nThis security video captures a night scene at a paved area next to a blue kiosk. At 00:13, a person in a light blue jacket and jeans approaches the machine, interacts with it, and walks away at 00:48. Subsequently, at 01:17, a red tractor drives past the camera, followed by a white GMC pickup truck at 01:30. No unusual or suspicious activity was observed.",
+    "parse_error": null,
+    "response_file": "/home/ubuntu/vss-qwen35-results/vss-five/run-20260505T183106Z/05-vss5-athens-roof-damage-camera-2-vss-response.json",
+    "summary_file": "/home/ubuntu/vss-qwen35-results/vss-five/run-20260505T183106Z/05-vss5-athens-roof-damage-camera-2-vss-summary.txt"
+  }
+]

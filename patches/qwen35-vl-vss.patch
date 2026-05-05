@@ -1,0 +1,412 @@
+commit 3dd8614b50e5faf04e0a8abfa6016af8f31d3ac0
+Author:     Eyal Enav <eenav@nvidia.com>
+AuthorDate: Tue May 5 18:58:38 2026 +0000
+Commit:     Eyal Enav <eenav@nvidia.com>
+CommitDate: Tue May 5 18:58:38 2026 +0000
+
+    Add Qwen 3.5 VL VSS deployment
+---
+ .gitignore                                         |  5 ++
+ agent/src/vss_agents/tools/video_understanding.py  | 10 +++
+ .../dev-profile-base/vss-agent/configs/config.yml  |  8 +-
+ deployments/nim/compose.yml                        |  3 +-
+ deployments/nim/qwen3-5-4b/README.md               | 36 ++++++++
+ deployments/nim/qwen3-5-4b/compose.yml             | 98 ++++++++++++++++++++++
+ deployments/nim/qwen3-5-4b/hw-H100-shared.env      | 14 ++++
+ deployments/nim/qwen3-5-4b/hw-H100.env             | 14 ++++
+ deployments/nim/qwen3-5-4b/hw-OTHER-shared.env     | 14 ++++
+ deployments/nim/qwen3-5-4b/hw-OTHER.env            | 14 ++++
+ .../nim/qwen3-5-4b/hw-RTXPRO6000BW-shared.env      | 14 ++++
+ deployments/nim/qwen3-5-4b/hw-RTXPRO6000BW.env     | 14 ++++
+ scripts/dev-profile.sh                             | 13 ++-
+ 13 files changed, 251 insertions(+), 6 deletions(-)
+
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..dfd43c2
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,5 @@
++# Local VSS/VST runtime artifacts
++deployments/data-dir/
++deployments/developer-workflow/*/generated.env
++**/.ipynb_checkpoints/
++*.bak-*
+diff --git a/agent/src/vss_agents/tools/video_understanding.py b/agent/src/vss_agents/tools/video_understanding.py
+index 2f6217a..28e6264 100644
+--- a/agent/src/vss_agents/tools/video_understanding.py
++++ b/agent/src/vss_agents/tools/video_understanding.py
+@@ -59,6 +59,16 @@ def _parse_thinking_from_content(content: str) -> tuple[str | None, str]:
+     if not content:
+         return None, content
+ 
++    # Some Qwen chat-template outputs may omit the opening <think> tag but
++    # still include a closing </think>. Treat everything before </think> as
++    # reasoning so UI-facing answers can stay concise when filtering is enabled.
++    if "</think>" in content and "<think>" not in content[: content.find("</think>")]:
++        think_end = content.find("</think>")
++        thinking = content[:think_end].strip()
++        answer = content[think_end + len("</think>") :].strip()
++        if answer:
++            return thinking, answer
++
+     # Check for <think></think> tags
+     if "<think>" in content and "</think>" in content:
+         think_start = content.find("<think>")
+diff --git a/deployments/developer-workflow/dev-profile-base/vss-agent/configs/config.yml b/deployments/developer-workflow/dev-profile-base/vss-agent/configs/config.yml
+index badd08d..ff6a3c7 100644
+--- a/deployments/developer-workflow/dev-profile-base/vss-agent/configs/config.yml
++++ b/deployments/developer-workflow/dev-profile-base/vss-agent/configs/config.yml
+@@ -59,7 +59,8 @@ functions:
+     min_pixels: 3136
+     max_pixels: 8388608
+     reasoning: false
+-    video_url_tool: vst_video_clip
++    filter_thinking: true
++    video_url_tool: vst_video_clip_internal
+     time_format: offset
+     vlm_mode: ${VLM_MODE}
+     internal_ip: ${HOST_IP}
+@@ -80,6 +81,11 @@ functions:
+     vst_internal_url: ${VST_INTERNAL_URL}
+     vst_external_url: ${VST_EXTERNAL_URL}
+ 
++  vst_video_clip_internal:
++    _type: vst.video_clip
++    vst_internal_url: ${VST_INTERNAL_URL}
++    vst_external_url: ${VST_INTERNAL_URL}
++
+   vst_snapshot:
+     _type: vst.snapshot
+     vst_internal_url: ${VST_INTERNAL_URL}
+diff --git a/deployments/nim/compose.yml b/deployments/nim/compose.yml
+index 0886e44..5ca74ac 100644
+--- a/deployments/nim/compose.yml
++++ b/deployments/nim/compose.yml
+@@ -21,4 +21,5 @@ include:
+   - path: nemotron-3-nano/compose.yml
+   - path: nvidia-nemotron-nano-9b-v2/compose.yml
+   - path: nvidia-nemotron-nano-9b-v2-fp8/compose.yml
+-  - path: qwen3-vl-8b-instruct/compose.yml
+\ No newline at end of file
++  - path: qwen3-vl-8b-instruct/compose.yml
++  - path: qwen3-5-4b/compose.yml
+diff --git a/deployments/nim/qwen3-5-4b/README.md b/deployments/nim/qwen3-5-4b/README.md
+new file mode 100644
+index 0000000..860b9fd
+--- /dev/null
++++ b/deployments/nim/qwen3-5-4b/README.md
+@@ -0,0 +1,36 @@
++# Qwen 3.5 VL for VSS
++
++This profile runs `Qwen/Qwen3.5-4B` through the NVIDIA vLLM container and exposes an OpenAI-compatible VLM endpoint for VSS. The tested image is `nvcr.io/nvidia/vllm:26.04-py3`.
++
++## What Changed
++
++- Added the `qwen3-5-4b` local and shared-GPU compose services.
++- Added `Qwen/Qwen3.5-4B` to `scripts/dev-profile.sh` and maps Qwen VLMs to `VLM_MODEL_TYPE=vllm`.
++- Wired base-profile `video_understanding` to `vst_video_clip_internal` so local Qwen receives internal VST URLs, not external browser URLs.
++- Enabled `filter_thinking` and extended Qwen thinking parsing for outputs that include `</think>` without an opening `<think>`.
++
++## Launch Example
++
++```bash
++./scripts/dev-profile.sh --profile base --hardware-profile RTXPRO6000BW --vlm Qwen/Qwen3.5-4B up
++```
++
++Useful generated values for this profile:
++
++```bash
++VLM_NAME=Qwen/Qwen3.5-4B
++VLM_NAME_SLUG=qwen3-5-4b
++VLM_MODEL_TYPE=vllm
++VLM_PORT=30082
++QWEN35_VLLM_IMAGE=nvcr.io/nvidia/vllm:26.04-py3
++```
++
++## Validation Performed
++
++On the Brev host, Qwen was verified behind VSS with internal VST URLs:
++
++- `qwen3-5-4b` healthy on port `30082`.
++- `vss-agent` healthy and using `vllm_vlm`.
++- VSS generated URLs like `http://<host-ip>:30888/vst/storage/temp_files/...mp4` for Qwen analysis.
++- Qwen served VSS calls via `POST /v1/chat/completions` with HTTP 200.
++- Five videos were processed through VSS `video_understanding`; summaries are saved on the test machine under `/home/ubuntu/vss-qwen35-results/vss-five/`.
+diff --git a/deployments/nim/qwen3-5-4b/compose.yml b/deployments/nim/qwen3-5-4b/compose.yml
+new file mode 100644
+index 0000000..ade94f9
+--- /dev/null
++++ b/deployments/nim/qwen3-5-4b/compose.yml
+@@ -0,0 +1,98 @@
++# SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++# SPDX-License-Identifier: Apache-2.0
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++# http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++
++services:
++  qwen3-5-4b:
++    image: ${QWEN35_VLLM_IMAGE:-nvcr.io/nvidia/vllm:26.04-py3}
++    command: python3 -m vllm.entrypoints.openai.api_server --model
++      Qwen/Qwen3.5-4B --trust-remote-code --tensor-parallel-size
++      1 --gpu-memory-utilization ${QWEN35_VLLM_GPU_MEMORY_UTILIZATION:-0.85} --port 8000 --max-model-len ${QWEN35_VLLM_MAX_MODEL_LEN:-65536}
++    container_name: qwen3-5-4b
++    profiles:
++    - vlm_local_qwen3-5-4b
++    runtime: nvidia
++    shm_size: 32gb
++    ports:
++     - ${VLM_PORT:-30082}:8000
++    environment:
++      NGC_API_KEY: "${NGC_CLI_API_KEY}"
++      HF_TOKEN: "${HF_TOKEN:-}"
++      HUGGING_FACE_HUB_TOKEN: "${HUGGING_FACE_HUB_TOKEN:-${HF_TOKEN:-}}"
++      HF_HOME: /opt/nim/.cache/huggingface
++    env_file:
++      - ${MDX_SAMPLE_APPS_DIR}/nim/qwen3-5-4b/hw-${HARDWARE_PROFILE}.env
++      - ${VLM_ENV_FILE:-${MDX_SAMPLE_APPS_DIR}/nim/fallback-override.env}
++    volumes:
++      - qwen3_5_4b_cache:/opt/nim/.cache
++    user: "${UID:-1000}:${GID:-1000}"
++    deploy:
++      resources:
++        reservations:
++          devices:
++            - capabilities:
++              - gpu
++              driver: nvidia
++              device_ids:
++              - "${VLM_DEVICE_ID:-0}"
++    restart: always
++    healthcheck:
++      test: ['CMD-SHELL', 'curl --max-time 30 -f http://localhost:8000/health']
++      interval: 60s
++      timeout: 30s
++      retries: 30
++      start_period: 20m
++
++  qwen3-5-4b-shared-gpu:
++    image: ${QWEN35_VLLM_IMAGE:-nvcr.io/nvidia/vllm:26.04-py3}
++    command: python3 -m vllm.entrypoints.openai.api_server --model
++      Qwen/Qwen3.5-4B --trust-remote-code --tensor-parallel-size
++      1 --gpu-memory-utilization ${QWEN35_VLLM_SHARED_GPU_MEMORY_UTILIZATION:-0.4} --port 8000 --max-model-len ${QWEN35_VLLM_SHARED_MAX_MODEL_LEN:-32768}
++    container_name: qwen3-5-4b-shared-gpu
++    profiles:
++    - vlm_local_shared_qwen3-5-4b
++    runtime: nvidia
++    shm_size: 32gb
++    ports:
++     - ${VLM_PORT:-30082}:8000
++    environment:
++      NGC_API_KEY: "${NGC_CLI_API_KEY}"
++      HF_TOKEN: "${HF_TOKEN:-}"
++      HUGGING_FACE_HUB_TOKEN: "${HUGGING_FACE_HUB_TOKEN:-${HF_TOKEN:-}}"
++      HF_HOME: /opt/nim/.cache/huggingface
++    env_file:
++      - ${MDX_SAMPLE_APPS_DIR}/nim/qwen3-5-4b/hw-${HARDWARE_PROFILE}-shared.env
++      - ${VLM_ENV_FILE:-${MDX_SAMPLE_APPS_DIR}/nim/fallback-override.env}
++    volumes:
++      - qwen3_5_4b_cache:/opt/nim/.cache
++    user: "${UID:-1000}:${GID:-1000}"
++    deploy:
++      resources:
++        reservations:
++          devices:
++            - capabilities:
++              - gpu
++              driver: nvidia
++              device_ids:
++              - "${SHARED_LLM_VLM_DEVICE_ID:-${VLM_DEVICE_ID:-0}}"
++    restart: always
++
++    healthcheck:
++      test: ['CMD-SHELL', 'curl --max-time 30 -f http://localhost:8000/health']
++      interval: 60s
++      timeout: 30s
++      retries: 30
++      start_period: 20m
++volumes:
++  qwen3_5_4b_cache:
+diff --git a/deployments/nim/qwen3-5-4b/hw-H100-shared.env b/deployments/nim/qwen3-5-4b/hw-H100-shared.env
+new file mode 100644
+index 0000000..3bcc1c3
+--- /dev/null
++++ b/deployments/nim/qwen3-5-4b/hw-H100-shared.env
+@@ -0,0 +1,14 @@
++# SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++# SPDX-License-Identifier: Apache-2.0
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++# http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
+diff --git a/deployments/nim/qwen3-5-4b/hw-H100.env b/deployments/nim/qwen3-5-4b/hw-H100.env
+new file mode 100644
+index 0000000..3bcc1c3
+--- /dev/null
++++ b/deployments/nim/qwen3-5-4b/hw-H100.env
+@@ -0,0 +1,14 @@
++# SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++# SPDX-License-Identifier: Apache-2.0
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++# http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
+diff --git a/deployments/nim/qwen3-5-4b/hw-OTHER-shared.env b/deployments/nim/qwen3-5-4b/hw-OTHER-shared.env
+new file mode 100644
+index 0000000..3bcc1c3
+--- /dev/null
++++ b/deployments/nim/qwen3-5-4b/hw-OTHER-shared.env
+@@ -0,0 +1,14 @@
++# SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++# SPDX-License-Identifier: Apache-2.0
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++# http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
+diff --git a/deployments/nim/qwen3-5-4b/hw-OTHER.env b/deployments/nim/qwen3-5-4b/hw-OTHER.env
+new file mode 100644
+index 0000000..3bcc1c3
+--- /dev/null
++++ b/deployments/nim/qwen3-5-4b/hw-OTHER.env
+@@ -0,0 +1,14 @@
++# SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++# SPDX-License-Identifier: Apache-2.0
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++# http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
+diff --git a/deployments/nim/qwen3-5-4b/hw-RTXPRO6000BW-shared.env b/deployments/nim/qwen3-5-4b/hw-RTXPRO6000BW-shared.env
+new file mode 100644
+index 0000000..3bcc1c3
+--- /dev/null
++++ b/deployments/nim/qwen3-5-4b/hw-RTXPRO6000BW-shared.env
+@@ -0,0 +1,14 @@
++# SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++# SPDX-License-Identifier: Apache-2.0
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++# http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
+diff --git a/deployments/nim/qwen3-5-4b/hw-RTXPRO6000BW.env b/deployments/nim/qwen3-5-4b/hw-RTXPRO6000BW.env
+new file mode 100644
+index 0000000..3bcc1c3
+--- /dev/null
++++ b/deployments/nim/qwen3-5-4b/hw-RTXPRO6000BW.env
+@@ -0,0 +1,14 @@
++# SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++# SPDX-License-Identifier: Apache-2.0
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++# http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
+diff --git a/scripts/dev-profile.sh b/scripts/dev-profile.sh
+index e1bdd91..78bdf43 100755
+--- a/scripts/dev-profile.sh
++++ b/scripts/dev-profile.sh
+@@ -123,6 +123,7 @@ function get_vlm_slug() {
+     nvidia/cosmos-reason1-7b) echo "cosmos-reason1-7b" ;;
+     nvidia/cosmos-reason2-8b) echo "cosmos-reason2-8b" ;;
+     Qwen/Qwen3-VL-8B-Instruct) echo "qwen3-vl-8b-instruct" ;;
++    Qwen/Qwen3.5-4B) echo "qwen3-5-4b" ;;
+     *) echo "" ;;
+   esac
+ }
+@@ -288,7 +289,8 @@ function usage() {
+   echo "                                   • One of (local):"
+   echo "                                     - nvidia/cosmos-reason1-7b"
+   echo "                                     - nvidia/cosmos-reason2-8b"
+-  echo "                                     - Qwen/Qwen3-VL-8B-Instruct"
++  echo "                                     - Qwen/Qwen3-VL-8B-Instruct, Qwen/Qwen3.5-4B"
++  echo "                                     - Qwen/Qwen3.5-4B"
+   echo "                                   • Not allowed for profile=search"
+   echo "                                   • Not accepted for profile=alerts or base on IGX-THOR or AGX-THOR"
+   echo "                                   • When --use-remote-vlm is passed, any model name can be passed"
+@@ -298,7 +300,7 @@ function usage() {
+   echo "                                   • DGX-SPARK, IGX-THOR, AGX-THOR: not accepted"
+   echo "  --use-remote-vlm                 Use remote VLM; base URL taken from host env VLM_ENDPOINT_URL."
+   echo "                                   • Optional for profile=search; not accepted for profile=alerts or base on IGX-THOR or AGX-THOR"
+-  echo "  --vlm-model-type                 VLM backend type when --use-remote-vlm is passed: nim or openai."
++  echo "  --vlm-model-type                 VLM backend type when --use-remote-vlm is passed: nim, openai, or vllm."
+   echo "  --vlm-env-file                   Path to VLM env file. Absolute or relative to CWD."
+   echo "                                   • Not allowed when --use-remote-vlm is passed or profile=search"
+   echo "                                   • Not accepted for profile=alerts or base on IGX-THOR or AGX-THOR"
+@@ -809,9 +811,9 @@ function process_args() {
+         fi
+         # When --use-remote-vlm is passed, validate vlm-model-type value if provided
+         if contains_element "vlm-model-type" "${options_provided[@]}" && [[ -n "${vlm_model_type}" ]]; then
+-          _valid_vlm_types=('nim' 'openai')
++          _valid_vlm_types=('nim' 'openai' 'vllm')
+           if ! contains_element "${vlm_model_type}" "${_valid_vlm_types[@]}"; then
+-            echo "[ERROR] Invalid vlm-model-type: ${vlm_model_type}. Must be one of: nim, openai"
++            echo "[ERROR] Invalid vlm-model-type: ${vlm_model_type}. Must be one of: nim, openai, vllm"
+             ((_all_good++))
+           fi
+         fi
+@@ -1103,6 +1105,9 @@ function state_up() {
+   elif [[ -n "${vlm}" ]]; then
+     set_env_var "VLM_NAME" "${vlm}"
+     set_env_var "VLM_NAME_SLUG" "$(get_vlm_slug "${vlm}")"
++    if [[ "${vlm}" == Qwen/* ]]; then
++      set_env_var "VLM_MODEL_TYPE" "vllm"
++    fi
+   fi
+   if [[ "${vlm_mode}" == "remote" ]]; then
+     set_env_var "VLM_NAME_SLUG" "none"

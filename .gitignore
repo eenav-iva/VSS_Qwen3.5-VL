@@ -1,0 +1,5 @@
+# Local VSS/VST runtime artifacts
+deployments/data-dir/
+deployments/developer-workflow/*/generated.env
+**/.ipynb_checkpoints/
+*.bak-*
