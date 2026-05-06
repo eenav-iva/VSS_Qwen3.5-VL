@@ -60,12 +60,18 @@ The Qwen VRAM number is mostly vLLM reservation for model execution and KV
 cache at `--gpu-memory-utilization 0.85` and `--max-model-len 65536`; it is not
 the on-disk model size.
 
+The Qwen vLLM container runs as `0:0` in this overlay. On the tested Brev host,
+`docker compose up --force-recreate` can recreate the named Hugging Face cache
+volume as `root:root`; using the default root container user prevents Qwen from
+restart-looping on `/opt/nim/.cache/huggingface` permission errors.
+
 ## Container And Model References
 
 | Reference | Validated value | Why it matters |
 | --- | --- | --- |
 | Qwen vLLM image | `nvcr.io/nvidia/vllm:26.04-py3` | vLLM image, CUDA stack, and model loader behavior can change across tags. |
 | Qwen model ID | `Qwen/Qwen3.5-4B` | Pulling the floating Hugging Face model revision can change weights/config/template behavior. |
+| Qwen container user | `0:0` | Avoids Hugging Face cache permission loops when Docker recreates the named cache volume as `root:root` on Brev. |
 | Qwen local service name | `qwen3-5-4b` | VSS generated env and compose profile rely on this slug. |
 | Nemotron LLM | `nvidia/nvidia-nemotron-nano-9b-v2` | The validated GPU split assumes this LLM memory footprint. |
 | Qwen VLM port | `30082` | VSS and smoke checks expect this OpenAI-compatible endpoint. |
@@ -193,3 +199,31 @@ VLM_MODEL=Qwen/Qwen3.5-4B
 If a future VSS 3.1 branch update changes `scripts/deploy_vss_launchable.ipynb`,
 `scripts/dev-profile.sh`, profile names, or the compose include structure, rerun
 the revalidation checklist before relying on the launchable wrapper.
+
+## Brev Boot Autostart
+
+`scripts/install_brev_autostart.sh` installs:
+
+- `vss-qwen35-docker-prepare.service`, which runs before Docker and recreates
+  missing ephemeral Docker/containerd storage directories.
+- A Docker drop-in that orders Docker after the preparation service.
+- `/usr/local/sbin/vss-qwen35-prepare-qwen-cache.sh`, which prepares the
+  `mdx_qwen3_5_4b_cache` Docker volume for the vLLM container user (`0:0`)
+  before the Qwen container starts.
+- `vss-qwen35.service`, a `Type=oneshot` boot launcher that starts the Qwen VSS
+  wrapper after `network-online.target` and `docker.service`, waits for the
+  Qwen model endpoint, then remains `active (exited)` while Docker keeps the
+  VSS containers running.
+
+The service expects:
+
+```bash
+OVERLAY_DIR=/home/ubuntu/vss-qwen35-vl-git
+VSS_DIR=/home/ubuntu/video-search-and-summarization
+WORKDIR=/home/ubuntu/vss-qwen35-launchable
+QWEN_CACHE_VOLUME=mdx_qwen3_5_4b_cache
+```
+
+The launchable reads `NGC_CLI_API_KEY` from the environment or falls back to the
+standard NGC CLI config at `~/.ngc/config`, so the systemd unit does not need to
+store the NGC key directly.

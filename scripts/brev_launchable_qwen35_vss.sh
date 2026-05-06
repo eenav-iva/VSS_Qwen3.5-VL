@@ -30,6 +30,9 @@ Important environment variables:
                        Default: main
   OVERLAY_REF          Overlay ref to checkout when cloning this repo.
                        Default: main
+  SKIP_OVERLAY_UPDATE  Reuse OVERLAY_DIR as-is instead of git updating it.
+                       Useful when running from a systemd service installed
+                       from the same checkout.
   HARDWARE_PROFILE     Default: RTXPRO6000BW
   HOST_IP_OVERRIDE     Optional internal IP override.
   EXTERNAL_IP_OVERRIDE Optional external IP override.
@@ -77,6 +80,18 @@ read_etc_environment_value() {
   local key="$1"
   if [[ -f /etc/environment ]]; then
     awk -F= -v k="$key" '$1 == k {gsub(/^"|"$/, "", $2); print $2}' /etc/environment | tail -1
+  fi
+}
+
+read_ngc_config_key() {
+  local config_path="${NGC_CONFIG_PATH:-$HOME/.ngc/config}"
+  if [[ -f "$config_path" ]]; then
+    awk -F= 'tolower($1) ~ /^[[:space:]]*apikey[[:space:]]*$/ {
+      value=$2
+      sub(/^[[:space:]]*/, "", value)
+      sub(/[[:space:]]*$/, "", value)
+      if (value != "") print value
+    }' "$config_path" | tail -1
   fi
 }
 
@@ -140,7 +155,12 @@ require_cmd docker
 require_cmd curl
 
 if [[ -z "${NGC_CLI_API_KEY:-}" ]]; then
-  echo "NGC_CLI_API_KEY is required. Export it before running this script." >&2
+  NGC_CLI_API_KEY="$(read_ngc_config_key || true)"
+  export NGC_CLI_API_KEY
+fi
+
+if [[ -z "${NGC_CLI_API_KEY:-}" ]]; then
+  echo "NGC_CLI_API_KEY is required. Export it or configure ~/.ngc/config before running this script." >&2
   exit 1
 fi
 
@@ -165,7 +185,11 @@ if [[ -z "$VSS_DIR" ]]; then
 fi
 
 checkout_or_update_repo "$VSS_REPO_URL" "$VSS_BRANCH" "$VSS_REF" "$VSS_DIR" "1"
-checkout_or_update_repo "$OVERLAY_REPO_URL" "$OVERLAY_BRANCH" "$OVERLAY_REF" "$OVERLAY_DIR"
+if [[ "${SKIP_OVERLAY_UPDATE:-0}" == "1" && -f "$OVERLAY_DIR/scripts/apply_to_vss.sh" ]]; then
+  log "Using existing overlay checkout without git update: $OVERLAY_DIR"
+else
+  checkout_or_update_repo "$OVERLAY_REPO_URL" "$OVERLAY_BRANCH" "$OVERLAY_REF" "$OVERLAY_DIR"
+fi
 
 VSS_NOTEBOOK="$VSS_DIR/scripts/deploy_vss_launchable.ipynb"
 if [[ ! -f "$VSS_NOTEBOOK" ]]; then
@@ -258,7 +282,7 @@ log "Post-launch service status"
 docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}' | grep -E 'qwen3-5-4b|nvidia-nemotron-nano-9b-v2|vss-agent|metropolis-vss-ui|NAMES' || true
 
 log "Qwen model endpoint"
-curl --retry 30 --retry-delay 10 --retry-connrefused -fsS http://127.0.0.1:30082/v1/models
+curl --retry 60 --retry-delay 10 --retry-connrefused --retry-all-errors --max-time 15 -fsS http://127.0.0.1:30082/v1/models
 
 log "Done"
 printf 'Launch metadata saved to %s\n' "$WORKDIR/launch.env"

@@ -46,6 +46,12 @@ For the exact validated VSS commit and runtime pins, see
 - `scripts/brev_launchable_qwen35_vss.sh` - Brev-friendly wrapper for the
   official VSS 3.1 launchable checkout and `dev-profile.sh` path, with this
   Qwen overlay applied before launch.
+- `scripts/install_brev_autostart.sh` - installs a Brev/systemd boot service
+  so VSS with Qwen starts automatically after Docker and network are ready.
+- `scripts/vss_upload_summarize.py` - Linux/macOS/Windows Python client for
+  uploading a video to VSS and requesting a summary through the API.
+- `scripts/Send-VssVideo.ps1` - Windows PowerShell wrapper around the Python
+  upload/summarize client.
 - `patches/qwen35-vl-vss.patch` - complete patch against upstream VSS commit `a7f614e`.
 - `validation/` - VSS five-video validation results.
 
@@ -84,6 +90,52 @@ metadata to
 
 For reruns after a reboot, the wrapper reuses an already-overlaid VSS checkout
 only when it is still on the pinned VSS commit.
+
+To make the same deployment come back automatically after a Brev reboot:
+
+```bash
+cd /home/ubuntu/vss-qwen35-vl-git
+sudo bash scripts/install_brev_autostart.sh
+sudo systemctl start vss-qwen35.service
+```
+
+The service also installs small Docker preflights. These repair the known Brev
+boot case where `/var/lib/containerd` points at a missing ephemeral NVMe
+directory before Docker starts, and fix the Qwen vLLM Hugging Face cache volume
+ownership before the launchable wrapper runs.
+The Qwen vLLM container itself runs as `0:0`, which keeps Hugging Face cache
+writes working even when Docker recreates the named volume as `root:root`.
+After the Docker Compose launch finishes successfully, `vss-qwen35.service`
+remains `active (exited)` and the VSS containers keep running under Docker.
+
+## Remote API Summary Client
+
+From a remote Linux machine that can SSH into the Brev host, open tunnels to
+VSS, VST, and Qwen:
+
+```bash
+ssh -i ~/.ssh/brev_codex_ed25519 \
+  -o ExitOnForwardFailure=yes \
+  -N \
+  -L 18000:127.0.0.1:8000 \
+  -L 13088:127.0.0.1:30888 \
+  -L 13082:127.0.0.1:30082 \
+  ubuntu@3.15.151.25
+```
+
+Then run the upload and summary client from another terminal:
+
+```bash
+python3 scripts/vss_upload_summarize.py \
+  --agent-url http://127.0.0.1:18000 \
+  --vst-base-url http://127.0.0.1:13088 \
+  --video /path/to/video.mp4 \
+  --out-dir runs/vss_remote_upload \
+  --timeout 2400
+```
+
+The client writes the upload request/response, summary request/response, and
+`summary.md` under the selected output directory.
 
 ## Validation
 

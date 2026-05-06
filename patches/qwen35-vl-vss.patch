@@ -177,7 +177,7 @@ index 0000000..ade94f9
 +      - ${VLM_ENV_FILE:-${MDX_SAMPLE_APPS_DIR}/nim/fallback-override.env}
 +    volumes:
 +      - qwen3_5_4b_cache:/opt/nim/.cache
-+    user: "${UID:-1000}:${GID:-1000}"
++    user: "0:0"
 +    deploy:
 +      resources:
 +        reservations:
@@ -217,7 +217,7 @@ index 0000000..ade94f9
 +      - ${VLM_ENV_FILE:-${MDX_SAMPLE_APPS_DIR}/nim/fallback-override.env}
 +    volumes:
 +      - qwen3_5_4b_cache:/opt/nim/.cache
-+    user: "${UID:-1000}:${GID:-1000}"
++    user: "0:0"
 +    deploy:
 +      resources:
 +        reservations:
