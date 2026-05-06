@@ -3,3 +3,18 @@ deployments/data-dir/
 deployments/developer-workflow/*/generated.env
 **/.ipynb_checkpoints/
 *.bak-*
+
+# Do not commit validation or customer media.
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.m4v
+*.mpg
+*.mpeg
+*.wmv
+runs/
+videos/
+Videos/
+TestVideosCodex/
