@@ -207,6 +207,9 @@ the revalidation checklist before relying on the launchable wrapper.
 - `vss-qwen35-docker-prepare.service`, which runs before Docker and recreates
   missing ephemeral Docker/containerd storage directories.
 - A Docker drop-in that orders Docker after the preparation service.
+- A mount guard for `/opt/dlami/nvme`, so the preparation service does not
+  create containerd paths underneath the mountpoint before the ephemeral NVMe
+  volume is mounted.
 - `/usr/local/sbin/vss-qwen35-prepare-qwen-cache.sh`, which prepares the
   `mdx_qwen3_5_4b_cache` Docker volume for the vLLM container user (`0:0`)
   before the Qwen container starts.

@@ -41,6 +41,20 @@ cat > /usr/local/sbin/vss-qwen35-prepare-docker.sh <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 
+wait_for_mount() {
+  local mount_path="$1"
+  if command -v mountpoint >/dev/null 2>&1; then
+    for _ in $(seq 1 30); do
+      if mountpoint -q "$mount_path"; then
+        return 0
+      fi
+      sleep 1
+    done
+    echo "Timed out waiting for mount: $mount_path" >&2
+    return 1
+  fi
+}
+
 fix_broken_symlink_dir() {
   local link_path="$1"
   if [[ -L "$link_path" && ! -e "$link_path" ]]; then
@@ -53,6 +67,7 @@ fix_broken_symlink_dir() {
   fi
 }
 
+wait_for_mount /opt/dlami/nvme || true
 fix_broken_symlink_dir /var/lib/containerd
 
 if [[ -f /etc/docker/daemon.json ]]; then
@@ -94,6 +109,7 @@ Description=Prepare Docker storage for VSS Qwen autostart
 DefaultDependencies=no
 After=local-fs.target
 Before=containerd.service docker.service
+RequiresMountsFor=/opt/dlami/nvme
 
 [Service]
 Type=oneshot

@@ -101,8 +101,9 @@ sudo systemctl start vss-qwen35.service
 
 The service also installs small Docker preflights. These repair the known Brev
 boot case where `/var/lib/containerd` points at a missing ephemeral NVMe
-directory before Docker starts, and fix the Qwen vLLM Hugging Face cache volume
-ownership before the launchable wrapper runs.
+directory before Docker starts, wait for `/opt/dlami/nvme` to be mounted, and
+fix the Qwen vLLM Hugging Face cache volume ownership before the launchable
+wrapper runs.
 The Qwen vLLM container itself runs as `0:0`, which keeps Hugging Face cache
 writes working even when Docker recreates the named volume as `root:root`.
 After the Docker Compose launch finishes successfully, `vss-qwen35.service`
